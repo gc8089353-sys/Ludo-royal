@@ -1,0 +1,1763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ludo Royal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-royal: #3a2370;
+            --bg-royal-dark: #281652;
+            --green: #11b642;
+            --green-dark: #0b9935;
+            --red: #ea2b2b;
+            --red-dark: #c51e1e;
+            --yellow: #f9cc15;
+            --yellow-dark: #d6a908;
+            --blue: #158cf9;
+            --blue-dark: #0f73d1;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 35%, #462b85 0%, #3a2370 55%, #2c1959 100%);
+            color: #ffffff;
+            height: 100dvh;
+            width: 100vw;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Main Game Stage Container (Mobile Portrait Focused) */
+        .game-stage {
+            width: 100%;
+            max-width: 460px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 8px 10px 12px;
+        }
+
+        /* External Player Docks (Above & Below Board) */
+        .player-dock-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 62px;
+            padding: 0 4px;
+            flex-shrink: 0;
+        }
+
+        .ext-seat {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .ext-seat.inactive {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .avatar-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 10px;
+            background: #27184c;
+            border: 2.5px solid #594194;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            position: relative;
+            transition: all 0.25s ease;
+        }
+
+        .avatar-box.active-turn {
+            transform: scale(1.06);
+            box-shadow: 0 0 16px currentColor;
+        }
+
+        /* Square Dice Box matching reference */
+        .dice-box {
+            width: 54px;
+            height: 54px;
+            border-radius: 10px;
+            background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+            border: 3px solid #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 5px 14px rgba(0, 0, 0, 0.4), inset 0 2px 3px #ffffff;
+            transition: transform 0.15s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+
+        .dice-box:active {
+            transform: scale(0.93);
+        }
+
+        .dice-box.ready-to-roll {
+            animation: diceGlowPulse 1.2s infinite ease-in-out;
+        }
+
+        .dice-box.rolling-anim {
+            animation: diceShake 0.42s infinite linear;
+        }
+
+        @keyframes diceGlowPulse {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.08); }
+        }
+
+        @keyframes diceShake {
+            0% { transform: rotate(0deg) scale(1.08); }
+            25% { transform: rotate(-14deg) scale(1.12); }
+            50% { transform: rotate(12deg) scale(1.08); }
+            75% { transform: rotate(-10deg) scale(1.12); }
+            100% { transform: rotate(0deg) scale(1.08); }
+        }
+
+        /* Animated Pointing Hand Cue */
+        .pointing-hand {
+            width: 42px;
+            height: 42px;
+            animation: handNudge 0.85s infinite ease-in-out;
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.45));
+            pointer-events: none;
+        }
+
+        @keyframes handNudge {
+            0%, 100% { transform: translateX(0px); }
+            50% { transform: translateX(-8px); }
+        }
+
+        /* Crisp 15x15 White-Bordered Ludo Board */
+        .board-frame {
+            width: min(94vw, 56dvh, 430px);
+            height: min(94vw, 56dvh, 430px);
+            aspect-ratio: 1 / 1;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 4px;
+            box-shadow: 0 12px 32px rgba(15, 7, 38, 0.65), 0 0 0 2px rgba(255,255,255,0.85);
+            position: relative;
+            flex-shrink: 0;
+        }
+
+        .ludo-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            grid-template-rows: repeat(15, 1fr);
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            background: #ffffff;
+        }
+
+        .cell {
+            border: 0.5px solid #cbd5e1;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Exact Quadrant Colors */
+        .c-green { background-color: var(--green); border-color: rgba(0,0,0,0.12); }
+        .c-red { background-color: var(--red); border-color: rgba(0,0,0,0.12); }
+        .c-yellow { background-color: var(--yellow); border-color: rgba(0,0,0,0.12); }
+        .c-blue { background-color: var(--blue); border-color: rgba(0,0,0,0.12); }
+
+        /* 4 Corner Yards (6x6 each) */
+        .yard {
+            position: absolute;
+            width: 40%;
+            height: 40%;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Top-Left: Green, Top-Right: Red, Bottom-Left: Yellow, Bottom-Right: Blue */
+        .yard-green  { top: 0; left: 0; background: var(--green); border-top-left-radius: 11px; }
+        .yard-red    { top: 0; right: 0; background: var(--red); border-top-right-radius: 11px; }
+        .yard-yellow { bottom: 0; left: 0; background: var(--yellow); border-bottom-left-radius: 11px; }
+        .yard-blue   { bottom: 0; right: 0; background: var(--blue); border-bottom-right-radius: 11px; }
+
+        .yard-inner-box {
+            width: 68%;
+            height: 68%;
+            border-radius: 14px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            place-items: center;
+            padding: 8%;
+        }
+
+        .yard-green .yard-inner-box  { background: var(--green-dark); }
+        .yard-red .yard-inner-box    { background: var(--red-dark); }
+        .yard-yellow .yard-inner-box { background: var(--yellow-dark); }
+        .yard-blue .yard-inner-box   { background: var(--blue-dark); }
+
+        .yard-hole {
+            width: 66%;
+            height: 66%;
+            border-radius: 50%;
+        }
+
+        .yard-green .yard-hole  { background: var(--green); }
+        .yard-red .yard-hole    { background: var(--red); }
+        .yard-yellow .yard-hole { background: var(--yellow); }
+        .yard-blue .yard-hole   { background: var(--blue); }
+
+        .yard-label {
+            position: absolute;
+            font-size: 11px;
+            font-weight: 600;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+            letter-spacing: 0.2px;
+            line-height: 1;
+        }
+
+        .yard-pct {
+            position: absolute;
+            font-size: 11px;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.45);
+            line-height: 1;
+        }
+
+        /* Center 3x3 Home Triangles */
+        .center-goal {
+            position: absolute;
+            top: 40%;
+            left: 40%;
+            width: 20%;
+            height: 20%;
+            z-index: 4;
+        }
+
+        /* Collectible Gold Coin on Track */
+        .board-coin {
+            width: 74%;
+            height: 74%;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #fef08a, #f59e0b 65%, #b45309);
+            border: 1.5px solid #92400e;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.35), inset 0 1px 2px #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: coinFloat 2s infinite ease-in-out;
+            pointer-events: none;
+        }
+
+        @keyframes coinFloat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); filter: brightness(1.12); }
+        }
+
+        /* Tokens Layer */
+        .tokens-layer {
+            position: absolute;
+            inset: 4px;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .token-unit {
+            position: absolute;
+            width: 6.4%;
+            height: 6.4%;
+            transform: translate(-50%, -58%);
+            transition: left 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        top 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+                        transform 0.18s ease;
+            pointer-events: auto;
+            cursor: default;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .token-unit.movable {
+            cursor: pointer;
+            z-index: 40 !important;
+            animation: pinBounce 0.85s infinite ease-in-out;
+        }
+
+        .token-unit.hopping {
+            transform: translate(-50%, -95%) scale(1.24) !important;
+            z-index: 45 !important;
+        }
+
+        @keyframes pinBounce {
+            0%, 100% { transform: translate(-50%, -62%) scale(1.08); filter: drop-shadow(0 0 6px #ffffff); }
+            50% { transform: translate(-50%, -82%) scale(1.18); filter: drop-shadow(0 0 10px #fef08a); }
+        }
+
+        /* Bottom Toolbar Styling (Matches Screenshot) */
+        .bottom-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .tool-icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #c4b5fd;
+            background: transparent;
+            transition: all 0.15s ease;
+            cursor: pointer;
+        }
+
+        .tool-icon-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #ffffff;
+        }
+
+        .tool-icon-btn:active {
+            transform: scale(0.92);
+        }
+
+        /* Glowing Cyan Power-Six Dice Button */
+        .power-six-btn {
+            position: relative;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: linear-gradient(145deg, #f8fafc, #dbeafe);
+            border: 2.5px solid #38bdf8;
+            box-shadow: 0 0 16px rgba(56, 189, 248, 0.75), inset 0 0 6px #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.2s ease;
+        }
+
+        .power-six-btn:active {
+            transform: scale(0.92);
+        }
+
+        .power-six-btn.armed {
+            box-shadow: 0 0 24px #22d3ee, 0 0 0 3px #fef08a;
+            transform: scale(1.08);
+        }
+
+        .power-badge-count {
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 4px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: #ffffff;
+            font-size: 10px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1.5px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .power-badge-plus {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            padding: 1px 4px;
+            border-radius: 5px;
+            background: #6366f1;
+            color: #fef08a;
+            font-size: 8px;
+            font-weight: 800;
+            border: 1px solid #ffffff;
+        }
+
+        /* Dark Purple Fast-Forward Pill Button */
+        .ff-pill-btn {
+            position: relative;
+            height: 44px;
+            padding: 0 22px;
+            border-radius: 12px;
+            background: #26164c;
+            border: 1.5px solid rgba(196, 181, 253, 0.22);
+            color: #c4b5fd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: all 0.15s ease;
+        }
+
+        .ff-pill-btn.fast-active {
+            background: #432882;
+            border-color: #a78bfa;
+            color: #fef08a;
+        }
+
+        /* Floating Toast Banner */
+        .toast-banner {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-80px);
+            background: rgba(24, 13, 51, 0.94);
+            border: 1.5px solid rgba(250, 204, 21, 0.6);
+            color: #ffffff;
+            padding: 7px 16px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            z-index: 60;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+            white-space: nowrap;
+        }
+
+        .toast-banner.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Confetti */
+        .confetti {
+            position: fixed;
+            width: 9px;
+            height: 9px;
+            top: -12px;
+            z-index: 100;
+            animation: confettiFall linear forwards;
+        }
+
+        @keyframes confettiFall {
+            to { transform: translateY(105vh) rotate(720deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Floating Status / Coin Notification Toast -->
+    <div id="toastBanner" class="toast-banner">Tap the dice to roll!</div>
+
+    <div class="game-stage">
+        <!-- TOP EXTERNAL ROW: Green (Top-Left) & Red (Top-Right) -->
+        <div class="player-dock-row">
+            <!-- Top-Left Seat: Green (Player ID 0) -->
+            <div id="ext-seat-0" class="ext-seat inactive">
+                <div id="avatar-0" class="avatar-box" style="color: var(--green); border-color: var(--green);"></div>
+                <div id="dice-box-0" class="dice-box hidden" onclick="onDiceBoxClick(0)"></div>
+            </div>
+
+            <!-- Top-Right Seat: Red (Player ID 1) -->
+            <div id="ext-seat-1" class="ext-seat">
+                <div id="dice-box-1" class="dice-box hidden" onclick="onDiceBoxClick(1)"></div>
+                <div id="avatar-1" class="avatar-box" style="color: var(--red); border-color: var(--red);"></div>
+            </div>
+        </div>
+
+        <!-- CENTER 15x15 LUDO BOARD -->
+        <div class="board-frame">
+            <div id="ludoGrid" class="ludo-grid">
+                <!-- 15x15 Track Cells Injected via JS -->
+
+                <!-- Top-Left Yard: GREEN -->
+                <div class="yard yard-green">
+                    <span id="yard-name-0" class="yard-label top-1.5">Green</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-pct-0" class="yard-pct bottom-1">0%</span>
+                </div>
+
+                <!-- Top-Right Yard: RED -->
+                <div class="yard yard-red">
+                    <span id="yard-name-1" class="yard-label top-1.5">Computer2</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-pct-1" class="yard-pct bottom-1">0%</span>
+                </div>
+
+                <!-- Bottom-Left Yard: YELLOW -->
+                <div class="yard yard-yellow">
+                    <span id="yard-pct-3" class="yard-pct top-1">0%</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-name-3" class="yard-label bottom-1.5">Player</span>
+                </div>
+
+                <!-- Bottom-Right Yard: BLUE -->
+                <div class="yard yard-blue">
+                    <span id="yard-pct-2" class="yard-pct top-1">0%</span>
+                    <div class="yard-inner-box">
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                        <div class="yard-hole"></div><div class="yard-hole"></div>
+                    </div>
+                    <span id="yard-name-2" class="yard-label bottom-1.5">Blue</span>
+                </div>
+
+                <!-- Center 3x3 Goal Triangles -->
+                <div class="center-goal">
+                    <svg viewBox="0 0 100 100" class="w-full h-full block">
+                        <!-- Left: Green -->
+                        <polygon points="0,0 50,50 0,100" fill="#11b642"/>
+                        <!-- Top: Red -->
+                        <polygon points="0,0 100,0 50,50" fill="#ea2b2b"/>
+                        <!-- Right: Blue -->
+                        <polygon points="100,0 100,100 50,50" fill="#158cf9"/>
+                        <!-- Bottom: Yellow -->
+                        <polygon points="0,100 100,100 50,50" fill="#f9cc15"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Tokens Layer -->
+            <div id="tokensLayer" class="tokens-layer"></div>
+        </div>
+
+        <!-- BOTTOM EXTERNAL ROW: Yellow (Bottom-Left) & Blue (Bottom-Right) -->
+        <div class="player-dock-row">
+            <!-- Bottom-Left Seat: Yellow (Player ID 3) -->
+            <div id="ext-seat-3" class="ext-seat">
+                <!-- Coin / Boost Pill Indicator -->
+                <div onclick="openProfileModal()" class="flex flex-col items-center justify-center bg-[#24144b] border border-purple-400/30 rounded-full px-2 py-1.5 cursor-pointer shadow">
+                    <span class="text-[9px] font-extrabold bg-indigo-500 text-amber-300 px-1.5 rounded-full leading-tight mb-0.5">COIN</span>
+                    <span id="hudCoinCount" class="text-[11px] font-bold text-amber-300 leading-none">25</span>
+                </div>
+
+                <div id="dice-box-3" class="dice-box" style="border-color: var(--yellow);" onclick="onDiceBoxClick(3)"></div>
+
+                <!-- Animated Pointing Hand Cue -->
+                <div id="handCue-3" class="pointing-hand">
+                    <svg viewBox="0 0 36 36" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 14H7.5a2.5 2.5 0 0 0 0 5H15"/>
+                        <path d="M15 14V9.5a2.5 2.5 0 0 1 5 0V14h3.5a3.5 3.5 0 0 1 3.5 3.5v4a6.5 6.5 0 0 1-6.5 6.5H16a6 6 0 0 1-5.4-3.4L8.5 20.5"/>
+                        <path d="M15 19h4M15 23h3.5"/>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Bottom-Right Seat: Blue (Player ID 2) -->
+            <div id="ext-seat-2" class="ext-seat inactive">
+                <div id="dice-box-2" class="dice-box hidden" onclick="onDiceBoxClick(2)"></div>
+                <div id="avatar-2" class="avatar-box" style="color: var(--blue); border-color: var(--blue);"></div>
+            </div>
+        </div>
+
+        <!-- BOTTOM CONTROL BAR (Matches Reference Screenshot Icons) -->
+        <div class="bottom-toolbar">
+            <!-- 1. Exit / Game Mode Menu -->
+            <button onclick="openModeModal()" class="tool-icon-btn" title="Game Modes">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                    <polyline points="10 17 15 12 10 7"/>
+                    <line x1="15" y1="12" x2="3" y2="12"/>
+                </svg>
+            </button>
+
+            <!-- 2. Restart Match -->
+            <button onclick="openRestartConfirm()" class="tool-icon-btn" title="Restart Match">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+            </button>
+
+            <!-- 3. Guaranteed Six Power-Up Dice -->
+            <button id="powerSixBtn" onclick="activatePowerSix()" class="power-six-btn" title="Guaranteed 6 Power-Up">
+                <span id="powerSixCount" class="power-badge-count">3</span>
+                <span class="power-badge-plus">+1</span>
+                <svg class="w-8 h-8" viewBox="0 0 36 36">
+                    <circle cx="11" cy="9" r="3" fill="#334155"/>
+                    <circle cx="25" cy="9" r="3" fill="#334155"/>
+                    <circle cx="11" cy="18" r="3" fill="#334155"/>
+                    <circle cx="25" cy="18" r="3" fill="#334155"/>
+                    <circle cx="11" cy="27" r="3" fill="#334155"/>
+                    <circle cx="25" cy="27" r="3" fill="#334155"/>
+                </svg>
+            </button>
+
+            <!-- 4. Fast-Forward / Speed Toggle Pill -->
+            <button id="ffToggleBtn" onclick="toggleFastSpeed()" class="ff-pill-btn" title="Toggle 2.5x Speed">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="3 5 11 12 3 19 3 5"/>
+                    <polygon points="11 5 19 12 11 19 11 5"/>
+                    <rect x="19" y="5" width="2.5" height="14" rx="1"/>
+                </svg>
+                <span id="speedBadge" class="text-[11px] font-bold">1x</span>
+            </button>
+
+            <!-- 5. Player Profile / Token Skin & Coin Shop -->
+            <button onclick="openProfileModal()" class="tool-icon-btn" title="Player Profile & Skins">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="10" cy="8" r="4"/>
+                    <path d="M3 20c0-3.5 3.1-6 7-6s7 2.5 7 6H3z"/>
+                    <path d="M18 11c1.5 0 2.5-1 2.5-2.5S19.5 6 18 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </button>
+
+            <!-- 6. Settings Gear -->
+            <button onclick="openSettingsModal()" class="tool-icon-btn" title="Settings">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 1: GAME MODE / EXIT MENU ==================== -->
+    <div id="modeModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-[#2c1959] border-2 border-purple-400/40 rounded-3xl max-w-sm w-full p-5 shadow-2xl text-white">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-game text-xl font-bold text-amber-300">Select Match Mode</h2>
+                <button onclick="closeAllModals()" class="text-purple-300 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+
+            <div class="space-y-2.5 mb-4">
+                <button onclick="startMatchWithMode('1v1_bot')" class="w-full p-3.5 rounded-2xl bg-[#3c2478] hover:bg-[#4b2e94] border border-amber-400/50 flex items-center justify-between transition">
+                    <div class="text-left">
+                        <div class="font-game font-bold text-base text-white">1v1 Quick Duel (Classic)</div>
+                        <div class="text-xs text-purple-200">Yellow (You) vs Red (Computer2)</div>
+                    </div>
+                    <span class="text-xl">⚔️</span>
+                </button>
+
+                <button onclick="startMatchWithMode('4p_bots')" class="w-full p-3.5 rounded-2xl bg-[#3c2478] hover:bg-[#4b2e94] border border-purple-400/30 flex items-center justify-between transition">
+                    <div class="text-left">
+                        <div class="font-game font-bold text-base text-white">4-Player Royal vs AI</div>
+                        <div class="text-xs text-purple-200">You vs 3 Smart Bots</div>
+                    </div>
+                    <span class="text-xl">🤖</span>
+                </button>
+
+                <button onclick="startMatchWithMode('2p_pass')" class="w-full p-3.5 rounded-2xl bg-[#3c2478] hover:bg-[#4b2e94] border border-purple-400/30 flex items-center justify-between transition">
+                    <div class="text-left">
+                        <div class="font-game font-bold text-base text-white">2-Player Pass & Play</div>
+                        <div class="text-xs text-purple-200">Yellow vs Red on same device</div>
+                    </div>
+                    <span class="text-xl">👥</span>
+                </button>
+
+                <button onclick="startMatchWithMode('4p_pass')" class="w-full p-3.5 rounded-2xl bg-[#3c2478] hover:bg-[#4b2e94] border border-purple-400/30 flex items-center justify-between transition">
+                    <div class="text-left">
+                        <div class="font-game font-bold text-base text-white">4-Player Pass & Play</div>
+                        <div class="text-xs text-purple-200">All 4 corners human controlled</div>
+                    </div>
+                    <span class="text-xl">🎲</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2: RESTART CONFIRMATION ==================== -->
+    <div id="restartModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-[#2c1959] border-2 border-purple-400/40 rounded-3xl max-w-xs w-full p-5 text-center shadow-2xl">
+            <div class="text-4xl mb-2">🔄</div>
+            <h3 class="font-game text-xl font-bold text-white mb-1">Restart Match?</h3>
+            <p class="text-xs text-purple-200 mb-5">Current board progress will be reset.</p>
+            <div class="flex gap-2.5">
+                <button onclick="closeAllModals()" class="flex-1 py-2.5 rounded-xl bg-purple-900/80 hover:bg-purple-800 text-purple-200 font-semibold text-sm">Cancel</button>
+                <button onclick="confirmRestart()" class="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-game font-bold text-sm">Restart</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 3: PROFILE, COINS & TOKEN SKINS ==================== -->
+    <div id="profileModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-[#2c1959] border-2 border-purple-400/40 rounded-3xl max-w-sm w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-game text-xl font-bold text-white">Player Vault & Skins</h2>
+                <button onclick="closeAllModals()" class="text-purple-300 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="grid grid-cols-2 gap-2.5 mb-4">
+                <div class="bg-[#211145] border border-amber-400/30 rounded-2xl p-3 text-center">
+                    <div class="text-xs text-purple-200">Gold Coins</div>
+                    <div id="vaultCoins" class="font-game text-2xl font-bold text-amber-300">25</div>
+                </div>
+                <div class="bg-[#211145] border border-emerald-400/30 rounded-2xl p-3 text-center">
+                    <div class="text-xs text-purple-200">Matches Won</div>
+                    <div id="vaultWins" class="font-game text-2xl font-bold text-emerald-400">0</div>
+                </div>
+            </div>
+
+            <!-- Exchange Coins for Power-Six Dice -->
+            <button onclick="buyPowerSixWithCoins()" class="w-full mb-4 py-3 px-4 rounded-2xl bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-slate-950 font-game font-bold text-sm flex items-center justify-between shadow-lg">
+                <span>+1 Guaranteed Six Dice</span>
+                <span class="bg-slate-950/20 px-2.5 py-0.5 rounded-full text-xs">15 Coins</span>
+            </button>
+
+            <!-- Token Style Selector -->
+            <div class="text-xs font-semibold text-purple-200 mb-2">Token Piece Style</div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button id="skinPinBtn" onclick="setTokenSkin('pin')" class="p-3 rounded-2xl border-2 border-amber-400 bg-[#3c2478] text-center">
+                    <div class="text-2xl mb-1">📍</div>
+                    <div class="font-game text-sm font-bold text-white">Map-Pin</div>
+                </button>
+                <button id="skinCylinderBtn" onclick="setTokenSkin('cylinder')" class="p-3 rounded-2xl border-2 border-purple-400/30 bg-[#231347] text-center">
+                    <div class="text-2xl mb-1">♟️</div>
+                    <div class="font-game text-sm font-bold text-white">3D Cylinder</div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 4: SETTINGS ==================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-[#2c1959] border-2 border-purple-400/40 rounded-3xl max-w-xs w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-game text-xl font-bold text-white">Settings</h2>
+                <button onclick="closeAllModals()" class="text-purple-300 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex items-center justify-between bg-[#211145] p-3 rounded-2xl">
+                    <span class="text-sm font-semibold">Sound Effects</span>
+                    <button id="toggleSoundBtn" onclick="toggleSound()" class="px-3 py-1 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">ON</button>
+                </div>
+
+                <div class="flex items-center justify-between bg-[#211145] p-3 rounded-2xl">
+                    <span class="text-sm font-semibold">Auto-Move Single Choice</span>
+                    <button id="toggleAutoBtn" onclick="toggleAutoMoveSetting()" class="px-3 py-1 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">ON</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 5: VICTORY CELEBRATION ==================== -->
+    <div id="victoryModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="bg-[#2c1959] border-2 border-amber-400 rounded-3xl max-w-xs w-full p-6 text-center shadow-2xl">
+            <div class="text-5xl mb-2">👑</div>
+            <h2 id="winnerHeading" class="font-game text-2xl font-bold text-amber-300 mb-1">Player Wins!</h2>
+            <p id="winnerSubtext" class="text-xs text-purple-200 mb-5">+25 Bonus Gold Coins Earned!</p>
+            <button onclick="confirmRestart()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-game font-bold text-base shadow-lg">
+                PLAY AGAIN
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. WEB AUDIO SYNTHESIZER (Dice, Coin Chime, Hop, Capture, Victory)
+           ========================================================================= */
+        const SoundFX = {
+            ctx: null,
+            enabled: true,
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            },
+
+            tone(freq, type, dur, delay = 0, vol = 0.14) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime + delay;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, t);
+                gain.gain.setValueAtTime(vol, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur);
+            },
+
+            diceRoll() {
+                for (let i = 0; i < 6; i++) {
+                    this.tone(240 + Math.random() * 240, 'triangle', 0.04, i * 0.05, 0.11);
+                }
+            },
+
+            sixRolled() {
+                this.tone(523.25, 'sine', 0.11, 0, 0.16);
+                this.tone(659.25, 'sine', 0.11, 0.07, 0.16);
+                this.tone(783.99, 'sine', 0.2, 0.14, 0.18);
+            },
+
+            hop(step) {
+                this.tone(360 + (step % 6) * 32, 'sine', 0.07, 0, 0.12);
+            },
+
+            deploy() {
+                this.tone(440, 'triangle', 0.1, 0, 0.16);
+                this.tone(660, 'triangle', 0.15, 0.08, 0.18);
+            },
+
+            coinCollect() {
+                this.tone(987.77, 'sine', 0.09, 0, 0.18);    // B5
+                this.tone(1318.51, 'sine', 0.22, 0.07, 0.2); // E6
+            },
+
+            capture() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const t = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(400, t);
+                osc.frequency.exponentialRampToValueAtTime(90, t + 0.3);
+                gain.gain.setValueAtTime(0.18, t);
+                gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(t);
+                osc.stop(t + 0.32);
+            },
+
+            homeGoal() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 'triangle', 0.16, i * 0.07, 0.18));
+            },
+
+            victory() {
+                [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => this.tone(f, 'triangle', 0.22, i * 0.12, 0.2));
+            }
+        };
+
+        /* =========================================================================
+           2. BOARD GEOMETRY (Matching Screenshot Quadrant Layout)
+           ========================================================================= */
+        // Quadrant Order:
+        // 0: Green (Top-Left)
+        // 1: Red   (Top-Right)
+        // 2: Blue  (Bottom-Right)
+        // 3: Yellow(Bottom-Left) - Primary Human Player
+        const PLAYER_CONFIGS = [
+            { id: 0, name: 'Green',     color: '#11b642', dark: '#0b9935', startIdx: 0 },
+            { id: 1, name: 'Computer2', color: '#ea2b2b', dark: '#c51e1e', startIdx: 13 },
+            { id: 2, name: 'Blue',      color: '#158cf9', dark: '#0f73d1', startIdx: 26 },
+            { id: 3, name: 'Player',    color: '#f9cc15', dark: '#d6a908', startIdx: 39 }
+        ];
+
+        // 52-square clockwise outer perimeter path [row, col]
+        const MAIN_TRACK = [
+            // Green Arm -> Up into Red Arm
+            [6,1], [6,2], [6,3], [6,4], [6,5],
+            [5,6], [4,6], [3,6], [2,6], [1,6], [0,6],
+            [0,7],
+            [0,8], [1,8], [2,8], [3,8], [4,8], [5,8],
+            // Red Arm -> Right into Blue Arm
+            [6,9], [6,10], [6,11], [6,12], [6,13], [6,14],
+            [7,14],
+            [8,14], [8,13], [8,12], [8,11], [8,10], [8,9],
+            // Blue Arm -> Down into Yellow Arm
+            [9,8], [10,8], [11,8], [12,8], [13,8], [14,8],
+            [14,7],
+            [14,6], [13,6], [12,6], [11,6], [10,6], [9,6],
+            // Yellow Arm -> Left into Green Arm
+            [8,5], [8,4], [8,3], [8,2], [8,1], [8,0],
+            [7,0],
+            [6,0]
+        ];
+
+        // Safe squares (4 colored start squares + 4 gray star squares)
+        const SAFE_INDICES = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+        const GRAY_STAR_INDICES = new Set([8, 21, 34, 47]);
+
+        // 5 Home Stretch squares + Final Home Triangle center (step 56)
+        const HOME_STRETCHES = {
+            0: [[7,1], [7,2], [7,3], [7,4], [7,5], [7,6.35]],       // Green (Left)
+            1: [[1,7], [2,7], [3,7], [4,7], [5,7], [6.35,7]],       // Red (Top)
+            2: [[7,13], [7,12], [7,11], [7,10], [7,9], [7,7.65]],   // Blue (Right)
+            3: [[13,7], [12,7], [11,7], [10,7], [9,7], [7.65,7]]    // Yellow (Bottom)
+        };
+
+        // 4 Yard base hole positions [row, col]
+        const YARD_HOLES = {
+            0: [[1.95, 1.95], [1.95, 3.05], [3.05, 1.95], [3.05, 3.05]],       // Green
+            1: [[1.95, 10.95], [1.95, 12.05], [3.05, 10.95], [3.05, 12.05]],   // Red
+            2: [[10.95, 10.95], [10.95, 12.05], [12.05, 10.95], [12.05, 12.05]], // Blue
+            3: [[10.95, 1.95], [10.95, 3.05], [12.05, 1.95], [12.05, 3.05]]    // Yellow
+        };
+
+        /* =========================================================================
+           3. STATE & PERSISTENT PLAYER ECONOMY
+           ========================================================================= */
+        let game = {
+            mode: '1v1_bot',
+            players: [],
+            turnIdx: 3, // Starts with Yellow (Player)
+            diceVal: null,
+            sixStreak: 0,
+            phase: 'WAIT_ROLL', // 'WAIT_ROLL' | 'ROLLING' | 'SELECT_TOKEN' | 'MOVING' | 'OVER'
+            validTokens: [],
+            activeCoins: new Set([6, 28, 41]), // Global track indices holding gold coins
+            powerSixCharges: 3,
+            powerSixArmed: false,
+            fastSpeed: false,
+            autoMove: true,
+            tokenSkin: 'pin', // 'pin' | 'cylinder'
+            coinsBank: 25,
+            winsCount: 0
+        };
+
+        /* =========================================================================
+           4. BUILD 15x15 BOARD & GOLD COINS
+           ========================================================================= */
+        function buildBoard() {
+            const grid = document.getElementById('ludoGrid');
+            grid.querySelectorAll('.cell').forEach(c => c.remove());
+
+            const trackMap = new Map();
+            MAIN_TRACK.forEach(([r, c], idx) => trackMap.set(`${r},${c}`, idx));
+
+            for (let r = 0; r < 15; r++) {
+                for (let c = 0; c < 15; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.id = `cell-${r}-${c}`;
+
+                    const trackIdx = trackMap.get(`${r},${c}`);
+
+                    // Home Stretches
+                    if (r === 7 && c >= 1 && c <= 5) cell.classList.add('c-green');
+                    else if (c === 7 && r >= 1 && r <= 5) cell.classList.add('c-red');
+                    else if (r === 7 && c >= 9 && c <= 13) cell.classList.add('c-blue');
+                    else if (c === 7 && r >= 9 && r <= 13) cell.classList.add('c-yellow');
+
+                    // Colored Starting Squares with White Star
+                    if (r === 6 && c === 1) {
+                        cell.classList.add('c-green');
+                        cell.innerHTML = starSVG('#ffffff');
+                    } else if (r === 1 && c === 8) {
+                        cell.classList.add('c-red');
+                        cell.innerHTML = starSVG('#ffffff');
+                    } else if (r === 8 && c === 13) {
+                        cell.classList.add('c-blue');
+                        cell.innerHTML = starSVG('#ffffff');
+                    } else if (r === 13 && c === 6) {
+                        cell.classList.add('c-yellow');
+                        cell.innerHTML = starSVG('#ffffff');
+                    }
+
+                    // 4 Gray Star Safe Squares
+                    if (trackIdx !== undefined && GRAY_STAR_INDICES.has(trackIdx)) {
+                        cell.innerHTML = starSVG('#94a3b8');
+                    }
+
+                    // Colored Curved Turn Arrows on Outer Turning Squares
+                    if (r === 7 && c === 0) cell.innerHTML = curvedArrowSVG('#11b642', 0);    // Green right
+                    if (r === 0 && c === 7) cell.innerHTML = curvedArrowSVG('#ea2b2b', 90);   // Red down
+                    if (r === 7 && c === 14) cell.innerHTML = curvedArrowSVG('#158cf9', 180); // Blue left
+                    if (r === 14 && c === 7) cell.innerHTML = curvedArrowSVG('#f9cc15', 270); // Yellow up
+
+                    grid.appendChild(cell);
+                }
+            }
+            renderBoardCoins();
+        }
+
+        function starSVG(fill) {
+            return `<svg class="w-[68%] h-[68%]" viewBox="0 0 24 24" fill="${fill}"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>`;
+        }
+
+        function curvedArrowSVG(color, deg) {
+            return `<svg style="transform: rotate(${deg}deg)" class="w-[66%] h-[66%]" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18v-5a4 4 0 0 1 4-4h6"/><polyline points="15 5 19 9 15 13"/></svg>`;
+        }
+
+        function renderBoardCoins() {
+            document.querySelectorAll('.board-coin').forEach(el => el.remove());
+            game.activeCoins.forEach(globalIdx => {
+                const [r, c] = MAIN_TRACK[globalIdx];
+                const cell = document.getElementById(`cell-${r}-${c}`);
+                if (cell && !cell.querySelector('svg')) {
+                    const coin = document.createElement('div');
+                    coin.className = 'board-coin';
+                    coin.innerHTML = `<svg class="w-[65%] h-[65%]" viewBox="0 0 24 24" fill="#92400e"><circle cx="12" cy="8" r="2.5"/><path d="M8 18c0-2.2 1.8-4 4-4s4 1.8 4 4H8z"/></svg>`;
+                    cell.appendChild(coin);
+                }
+            });
+        }
+
+        function spawnRandomCoin() {
+            if (game.activeCoins.size >= 4) return;
+            for (let attempt = 0; attempt < 15; attempt++) {
+                const candidate = Math.floor(Math.random() * 52);
+                if (!SAFE_INDICES.has(candidate) && candidate !== 11 && candidate !== 24 && candidate !== 37 && candidate !== 50) {
+                    game.activeCoins.add(candidate);
+                    renderBoardCoins();
+                    break;
+                }
+            }
+        }
+
+        /* =========================================================================
+           5. AVATARS, DICE FACES & TOKEN SVG GRAPHICS
+           ========================================================================= */
+        function getRobotAvatarSVG(strokeColor) {
+            return `
+            <svg class="w-10 h-10" viewBox="0 0 48 48" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="24" y1="5" x2="24" y2="11"/>
+                <circle cx="24" cy="4" r="1.5"/>
+                <rect x="12" y="11" width="24" height="18" rx="7"/>
+                <line x1="20" y1="17" x2="20" y2="22" stroke-width="2.5"/>
+                <line x1="28" y1="17" x2="28" y2="22" stroke-width="2.5"/>
+                <path d="M8 17h4v7H8a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z"/>
+                <path d="M36 17h4a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-4v-7z"/>
+                <path d="M13 42c0-5.5 4.9-10 11-10s11 4.5 11 10"/>
+            </svg>`;
+        }
+
+        function getHumanAvatarSVG(strokeColor) {
+            return `
+            <svg class="w-10 h-10" viewBox="0 0 48 48" fill="none" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="24" cy="17" r="7"/>
+                <path d="M11 41c0-6.5 5.8-11 13-11s13 4.5 13 11"/>
+            </svg>`;
+        }
+
+        // Clover Icon (shown before player rolls, matching reference screenshot)
+        function getCloverSVG() {
+            return `
+            <div class="w-10 h-10 rounded-full bg-white shadow-inner flex items-center justify-center">
+                <svg class="w-7 h-7 text-slate-400" viewBox="0 0 32 32" fill="currentColor">
+                    <circle cx="12" cy="11" r="4.5"/>
+                    <circle cx="20" cy="11" r="4.5"/>
+                    <circle cx="12" cy="19" r="4.5"/>
+                    <circle cx="20" cy="19" r="4.5"/>
+                    <path d="M16 20c0 4 2 7 4 8" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                </svg>
+            </div>`;
+        }
+
+        function getDiceDotsSVG(val) {
+            const pipMap = {
+                1: [[18, 18]],
+                2: [[10, 10], [26, 26]],
+                3: [[10, 10], [18, 18], [26, 26]],
+                4: [[10, 10], [26, 10], [10, 26], [26, 26]],
+                5: [[10, 10], [26, 10], [18, 18], [10, 26], [26, 26]],
+                6: [[10, 9], [26, 9], [10, 18], [26, 18], [10, 27], [26, 27]]
+            };
+            const pips = (pipMap[val] || []).map(([cx, cy]) =>
+                `<circle cx="${cx}" cy="${cy}" r="${val === 1 ? 4.2 : 3.2}" fill="${val === 1 ? '#ea2b2b' : '#1e293b'}"/>`
+            ).join('');
+            return `<svg class="w-10 h-10" viewBox="0 0 36 36">${pips}</svg>`;
+        }
+
+        // Map-Pin Token SVG (Matching Yellow pins in screenshot) & 3D Cylinder Pawn SVG
+        function getTokenGraphicSVG(colorHex, darkHex) {
+            if (game.tokenSkin === 'cylinder') {
+                return `
+                <svg class="w-full h-full overflow-visible" viewBox="0 0 36 42">
+                    <ellipse cx="18" cy="36" rx="11" ry="4.5" fill="rgba(0,0,0,0.35)"/>
+                    <path d="M8 14v18c0 3.5 4.5 6 10 6s10-2.5 10-6V14H8z" fill="${darkHex}" stroke="#ffffff" stroke-width="2"/>
+                    <ellipse cx="18" cy="14" rx="10" ry="5" fill="${colorHex}" stroke="#ffffff" stroke-width="2"/>
+                    <ellipse cx="18" cy="14" rx="5" ry="2.4" fill="${darkHex}"/>
+                </svg>`;
+            }
+            // Default Map-Pin Pawn matching screenshot
+            return `
+            <svg class="w-full h-full overflow-visible" viewBox="0 0 36 44">
+                <ellipse cx="18" cy="39" rx="9" ry="3.8" fill="rgba(0,0,0,0.35)"/>
+                <path d="M18 3C10.8 3 5 8.6 5 15.6C5 24.5 18 38 18 38C18 38 31 24.5 31 15.6C31 8.6 25.2 3 18 3Z"
+                      fill="${colorHex}" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle cx="18" cy="15.5" r="5.5" fill="#ffffff"/>
+                <circle cx="18" cy="15.5" r="2.6" fill="${darkHex}"/>
+            </svg>`;
+        }
+
+        /* =========================================================================
+           6. MATCH INITIALIZATION & UI SYNCHRONIZATION
+           ========================================================================= */
+        function startMatchWithMode(mode) {
+            game.mode = mode;
+            closeAllModals();
+
+            // Configure seat types based on mode
+            let types = ['off', 'ai', 'off', 'human']; // Default 1v1 Yellow vs Red Bot
+            let names = ['Green', 'Computer2', 'Blue', 'Player'];
+
+            if (mode === '4p_bots') {
+                types = ['ai', 'ai', 'ai', 'human'];
+                names = ['Bot 1', 'Computer2', 'Bot 3', 'Player'];
+            } else if (mode === '2p_pass') {
+                types = ['off', 'human', 'off', 'human'];
+                names = ['Green', 'Player 2', 'Blue', 'Player 1'];
+            } else if (mode === '4p_pass') {
+                types = ['human', 'human', 'human', 'human'];
+                names = ['Green', 'Red', 'Blue', 'Yellow'];
+            }
+
+            game.players = PLAYER_CONFIGS.map((cfg, idx) => ({
+                ...cfg,
+                name: names[idx],
+                type: types[idx],
+                tokens: [-1, -1, -1, -1], // -1 = in yard, 0..50 = outer track, 51..55 = home stretch, 56 = home goal
+                finished: false
+            }));
+
+            game.turnIdx = 3; // Yellow goes first
+            game.diceVal = null;
+            game.sixStreak = 0;
+            game.validTokens = [];
+            game.powerSixArmed = false;
+            game.activeCoins = new Set([6, 28, 41]);
+
+            buildBoard();
+            updateYardLabelsAndPcts();
+            renderTokens();
+            beginTurn();
+        }
+
+        function updateYardLabelsAndPcts() {
+            game.players.forEach(p => {
+                const nameEl = document.getElementById(`yard-name-${p.id}`);
+                const pctEl = document.getElementById(`yard-pct-${p.id}`);
+                const extSeat = document.getElementById(`ext-seat-${p.id}`);
+                const avatarEl = document.getElementById(`avatar-${p.id}`);
+
+                if (p.type === 'off') {
+                    nameEl.style.opacity = '0';
+                    pctEl.style.opacity = '0';
+                    if (extSeat) extSeat.classList.add('inactive');
+                    return;
+                }
+
+                nameEl.style.opacity = '1';
+                pctEl.style.opacity = '1';
+                nameEl.textContent = p.name;
+
+                // Calculate completion percentage (each token travels 57 steps from -1 to 56)
+                const totalSteps = p.tokens.reduce((acc, prog) => acc + (prog + 1), 0);
+                const pct = Math.min(100, Math.round((totalSteps / (57 * 4)) * 100));
+                pctEl.textContent = `${pct}%`;
+
+                if (extSeat) extSeat.classList.remove('inactive');
+                if (avatarEl) {
+                    avatarEl.innerHTML = p.type === 'ai'
+                        ? getRobotAvatarSVG(p.color)
+                        : getHumanAvatarSVG(p.color);
+                }
+            });
+
+            document.getElementById('hudCoinCount').textContent = game.coinsBank;
+            document.getElementById('powerSixCount').textContent = game.powerSixCharges;
+            document.getElementById('powerSixBtn').classList.toggle('armed', game.powerSixArmed);
+        }
+
+        function updateTurnIndicators() {
+            const cur = game.players[game.turnIdx];
+
+            game.players.forEach(p => {
+                const avatarEl = document.getElementById(`avatar-${p.id}`);
+                const diceBox = document.getElementById(`dice-box-${p.id}`);
+                const isTurn = (p.id === cur.id && game.phase !== 'OVER');
+
+                if (avatarEl) {
+                    avatarEl.classList.toggle('active-turn', isTurn);
+                }
+
+                if (diceBox) {
+                    if (p.id === 3) {
+                        // Yellow bottom-left dice box stays visible like screenshot
+                        diceBox.classList.remove('hidden');
+                        diceBox.style.borderColor = isTurn ? '#f9cc15' : '#64748b';
+                        diceBox.classList.toggle('ready-to-roll', isTurn && game.phase === 'WAIT_ROLL');
+                        if (isTurn && game.phase === 'WAIT_ROLL') {
+                            diceBox.innerHTML = getCloverSVG();
+                        } else if (game.diceVal && p.id === cur.id) {
+                            diceBox.innerHTML = getDiceDotsSVG(game.diceVal);
+                        } else if (!isTurn) {
+                            diceBox.innerHTML = getCloverSVG();
+                        }
+                    } else {
+                        // Other players show dice box beside their avatar during their turn
+                        if (isTurn) {
+                            diceBox.classList.remove('hidden');
+                            diceBox.style.borderColor = p.color;
+                            diceBox.classList.toggle('ready-to-roll', game.phase === 'WAIT_ROLL' && p.type === 'human');
+                            diceBox.innerHTML = (game.phase === 'WAIT_ROLL')
+                                ? getCloverSVG()
+                                : getDiceDotsSVG(game.diceVal || 6);
+                        } else {
+                            diceBox.classList.add('hidden');
+                        }
+                    }
+                }
+            });
+
+            // Show pointing hand cue when Yellow human player needs to roll
+            const handCue = document.getElementById('handCue-3');
+            if (handCue) {
+                const showHand = (cur.id === 3 && cur.type === 'human' && game.phase === 'WAIT_ROLL');
+                handCue.style.opacity = showHand ? '1' : '0';
+            }
+        }
+
+        /* =========================================================================
+           7. TURN ENGINE, DICE ROLLING & POWER-SIX
+           ========================================================================= */
+        function beginTurn() {
+            const player = game.players[game.turnIdx];
+            game.phase = 'WAIT_ROLL';
+            game.diceVal = null;
+            game.validTokens = [];
+            updateTurnIndicators();
+
+            if (player.type === 'human') {
+                showToast(`${player.name}'s turn — Tap dice!`);
+            } else {
+                const delay = game.fastSpeed ? 260 : 650;
+                setTimeout(() => {
+                    if (game.phase === 'WAIT_ROLL' && game.turnIdx === player.id) {
+                        performDiceRoll();
+                    }
+                }, delay);
+            }
+        }
+
+        function onDiceBoxClick(seatId) {
+            const player = game.players[game.turnIdx];
+            if (seatId !== player.id) return;
+            if (game.phase !== 'WAIT_ROLL' || player.type !== 'human') return;
+            performDiceRoll();
+        }
+
+        function activatePowerSix() {
+            const player = game.players[game.turnIdx];
+            if (player.type !== 'human' || game.phase !== 'WAIT_ROLL') {
+                showToast('Use Power-6 before rolling on your turn!');
+                return;
+            }
+            if (game.powerSixArmed) {
+                game.powerSixArmed = false;
+                updateYardLabelsAndPcts();
+                return;
+            }
+            if (game.powerSixCharges <= 0) {
+                openProfileModal();
+                showToast('Not enough Power-6 charges! Redeem with Coins.');
+                return;
+            }
+            game.powerSixArmed = true;
+            updateYardLabelsAndPcts();
+            showToast('⚡ Power-6 Armed! Tap dice for guaranteed 6!');
+        }
+
+        function performDiceRoll() {
+            game.phase = 'ROLLING';
+            SoundFX.diceRoll();
+
+            const diceBox = document.getElementById(`dice-box-${game.turnIdx}`);
+            if (diceBox) {
+                diceBox.classList.remove('ready-to-roll');
+                diceBox.classList.add('rolling-anim');
+            }
+            const handCue = document.getElementById('handCue-3');
+            if (handCue) handCue.style.opacity = '0';
+
+            let rolled = Math.floor(Math.random() * 6) + 1;
+            if (game.powerSixArmed) {
+                rolled = 6;
+                game.powerSixArmed = false;
+                game.powerSixCharges = Math.max(0, game.powerSixCharges - 1);
+                updateYardLabelsAndPcts();
+            }
+
+            const rollTime = game.fastSpeed ? 220 : 420;
+            setTimeout(() => {
+                if (diceBox) {
+                    diceBox.classList.remove('rolling-anim');
+                    diceBox.innerHTML = getDiceDotsSVG(rolled);
+                }
+
+                game.diceVal = rolled;
+                if (rolled === 6) {
+                    SoundFX.sixRolled();
+                    game.sixStreak++;
+                } else {
+                    game.sixStreak = 0;
+                }
+
+                evaluateRollOutcome(rolled);
+            }, rollTime);
+        }
+
+        function evaluateRollOutcome(rolled) {
+            const player = game.players[game.turnIdx];
+
+            // Triple 6 forfeit rule
+            if (game.sixStreak >= 3) {
+                showToast(`Three 6s in a row! ${player.name}'s turn skipped.`);
+                game.sixStreak = 0;
+                setTimeout(nextTurn, game.fastSpeed ? 450 : 1000);
+                return;
+            }
+
+            const moves = getLegalTokens(player, rolled);
+            game.validTokens = moves;
+
+            if (moves.length === 0) {
+                showToast(`${player.name} rolled ${rolled} — No moves.`);
+                setTimeout(nextTurn, game.fastSpeed ? 400 : 850);
+                return;
+            }
+
+            if (player.type === 'ai') {
+                const chosen = chooseSmartAIToken(player, rolled, moves);
+                setTimeout(() => executeTokenMove(player.id, chosen, rolled), game.fastSpeed ? 200 : 420);
+                return;
+            }
+
+            // Human turn
+            if (moves.length === 1 && game.autoMove) {
+                setTimeout(() => executeTokenMove(player.id, moves[0], rolled), game.fastSpeed ? 180 : 320);
+            } else {
+                game.phase = 'SELECT_TOKEN';
+                renderTokens();
+                showToast(`Rolled ${rolled}! Tap a glowing token.`);
+            }
+        }
+
+        function getLegalTokens(player, dice) {
+            const legal = [];
+            player.tokens.forEach((prog, idx) => {
+                if (prog === 56) return;
+                if (prog === -1) {
+                    if (dice === 6) legal.push(idx);
+                } else if (prog + dice <= 56) {
+                    legal.push(idx);
+                }
+            });
+            return legal;
+        }
+
+        function onTokenTap(playerId, tokenIdx) {
+            if (game.phase !== 'SELECT_TOKEN') return;
+            if (playerId !== game.turnIdx) return;
+            if (!game.validTokens.includes(tokenIdx)) return;
+            executeTokenMove(playerId, tokenIdx, game.diceVal);
+        }
+
+        /* =========================================================================
+           8. TOKEN MOVEMENT, COIN COLLECTION, CAPTURES & VICTORY
+           ========================================================================= */
+        async function executeTokenMove(playerId, tokenIdx, dice) {
+            game.phase = 'MOVING';
+            game.validTokens = [];
+            const player = game.players[playerId];
+            const startProg = player.tokens[tokenIdx];
+            const stepDelay = game.fastSpeed ? 75 : 155;
+
+            if (startProg === -1) {
+                player.tokens[tokenIdx] = 0;
+                SoundFX.deploy();
+                renderTokens({ playerId, tokenIdx });
+                await sleep(stepDelay + 50);
+                renderTokens(null);
+            } else {
+                for (let s = 1; s <= dice; s++) {
+                    player.tokens[tokenIdx] = startProg + s;
+                    SoundFX.hop(s);
+                    renderTokens({ playerId, tokenIdx });
+                    await sleep(stepDelay);
+                }
+                renderTokens(null);
+            }
+
+            const landedProg = player.tokens[tokenIdx];
+            updateYardLabelsAndPcts();
+
+            // Check Gold Coin pickup on outer track
+            const landedGlobal = toGlobalTrack(playerId, landedProg);
+            if (landedGlobal !== null && game.activeCoins.has(landedGlobal)) {
+                game.activeCoins.delete(landedGlobal);
+                renderBoardCoins();
+                if (player.type === 'human') {
+                    game.coinsBank += 5;
+                    updateYardLabelsAndPcts();
+                    SoundFX.coinCollect();
+                    showToast('🪙 +5 Gold Coins Collected!');
+                }
+                setTimeout(spawnRandomCoin, 1500);
+            }
+
+            let bonusTurn = (dice === 6);
+
+            if (landedProg === 56) {
+                SoundFX.homeGoal();
+                bonusTurn = true;
+                showToast(`🎯 ${player.name} scored a token home! Bonus roll!`);
+            } else {
+                const captured = resolveOpponentCaptures(playerId, landedProg);
+                if (captured) bonusTurn = true;
+            }
+
+            // Check if all 4 tokens reached center home
+            if (player.tokens.every(t => t === 56)) {
+                handlePlayerVictory(player);
+                return;
+            }
+
+            if (bonusTurn) {
+                if (dice !== 6) game.sixStreak = 0;
+                await sleep(game.fastSpeed ? 180 : 350);
+                beginTurn();
+            } else {
+                await sleep(game.fastSpeed ? 180 : 350);
+                nextTurn();
+            }
+        }
+
+        function resolveOpponentCaptures(attackerId, attackerProg) {
+            const globalIdx = toGlobalTrack(attackerId, attackerProg);
+            if (globalIdx === null || SAFE_INDICES.has(globalIdx)) return false;
+
+            let hit = false;
+            game.players.forEach(opp => {
+                if (opp.id === attackerId || opp.type === 'off') return;
+                opp.tokens.forEach((oppProg, tIdx) => {
+                    if (toGlobalTrack(opp.id, oppProg) === globalIdx) {
+                        opp.tokens[tIdx] = -1;
+                        hit = true;
+                    }
+                });
+            });
+
+            if (hit) {
+                SoundFX.capture();
+                updateYardLabelsAndPcts();
+                renderTokens();
+                showToast(`💥 ${game.players[attackerId].name} captured an opponent!`);
+            }
+            return hit;
+        }
+
+        function nextTurn() {
+            game.sixStreak = 0;
+            for (let i = 1; i <= 4; i++) {
+                const candidate = (game.turnIdx + i) % 4;
+                if (game.players[candidate].type !== 'off') {
+                    game.turnIdx = candidate;
+                    beginTurn();
+                    return;
+                }
+            }
+        }
+
+        function handlePlayerVictory(winner) {
+            game.phase = 'OVER';
+            updateTurnIndicators();
+            SoundFX.victory();
+            launchConfetti();
+
+            if (winner.type === 'human') {
+                game.winsCount++;
+                game.coinsBank += 25;
+                updateYardLabelsAndPcts();
+                document.getElementById('winnerHeading').textContent = `${winner.name} Wins!`;
+                document.getElementById('winnerSubtext').textContent = '+25 Victory Gold Coins Earned!';
+            } else {
+                document.getElementById('winnerHeading').textContent = `${winner.name} Wins!`;
+                document.getElementById('winnerSubtext').textContent = 'Better luck next match!';
+            }
+
+            const modal = document.getElementById('victoryModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        /* =========================================================================
+           9. SMART AI HEURISTIC DECISION ENGINE
+           ========================================================================= */
+        function chooseSmartAIToken(player, dice, moves) {
+            let bestTok = moves[0];
+            let bestScore = -999;
+
+            moves.forEach(idx => {
+                let score = 0;
+                const cur = player.tokens[idx];
+                const next = cur === -1 ? 0 : cur + dice;
+
+                if (next === 56) score += 130; // Score home
+                const nextG = toGlobalTrack(player.id, next);
+
+                // Capture opponent
+                if (nextG !== null && !SAFE_INDICES.has(nextG)) {
+                    game.players.forEach(opp => {
+                        if (opp.id !== player.id && opp.type !== 'off') {
+                            opp.tokens.forEach(op => {
+                                if (toGlobalTrack(opp.id, op) === nextG) score += 115;
+                            });
+                        }
+                    });
+                }
+
+                if (cur === -1) score += 80; // Deploy out of yard
+                if (cur <= 50 && next >= 51) score += 70; // Enter safe home column
+                if (nextG !== null && SAFE_INDICES.has(nextG)) score += 45; // Safe star
+                score += next * 0.4;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestTok = idx;
+                }
+            });
+
+            return bestTok;
+        }
+
+        /* =========================================================================
+           10. TOKEN COORDINATES & STACK RENDERING
+           ========================================================================= */
+        function toGlobalTrack(playerId, prog) {
+            if (prog < 0 || prog > 50) return null;
+            return (PLAYER_CONFIGS[playerId].startIdx + prog) % 52;
+        }
+
+        function getCellCoords(playerId, tokIdx, prog) {
+            if (prog === -1) return YARD_HOLES[playerId][tokIdx];
+            if (prog >= 0 && prog <= 50) return MAIN_TRACK[toGlobalTrack(playerId, prog)];
+            return HOME_STRETCHES[playerId][Math.min(5, prog - 51)];
+        }
+
+        function renderTokens(hopping = null) {
+            const layer = document.getElementById('tokensLayer');
+            const groups = new Map();
+
+            game.players.forEach(p => {
+                if (p.type === 'off') return;
+                p.tokens.forEach((prog, tIdx) => {
+                    const [r, c] = getCellCoords(p.id, tIdx, prog);
+                    const key = prog === -1 ? `yard-${p.id}-${tIdx}` : `${r.toFixed(1)},${c.toFixed(1)}`;
+                    if (!groups.has(key)) groups.set(key, []);
+                    groups.get(key).push({ player: p, tIdx, prog, r, c });
+                });
+            });
+
+            const activeDomIds = new Set();
+
+            groups.forEach(list => {
+                const count = list.length;
+                list.forEach((item, idxInCell) => {
+                    const id = `tok-${item.player.id}-${item.tIdx}`;
+                    activeDomIds.add(id);
+
+                    let el = document.getElementById(id);
+                    if (!el) {
+                        el = document.createElement('div');
+                        el.id = id;
+                        el.className = 'token-unit';
+                        el.onclick = () => onTokenTap(item.player.id, item.tIdx);
+                        layer.appendChild(el);
+                    }
+
+                    el.innerHTML = getTokenGraphicSVG(item.player.color, item.player.dark);
+
+                    let leftPct = ((item.c + 0.5) / 15) * 100;
+                    let topPct = ((item.r + 0.5) / 15) * 100;
+
+                    if (count > 1 && item.prog !== -1) {
+                        const angle = (idxInCell / count) * Math.PI * 2;
+                        leftPct += Math.cos(angle) * 1.15;
+                        topPct += Math.sin(angle) * 1.15;
+                        el.style.width = '5.2%';
+                        el.style.height = '5.2%';
+                    } else {
+                        el.style.width = '6.4%';
+                        el.style.height = '6.4%';
+                    }
+
+                    el.style.left = `${leftPct}%`;
+                    el.style.top = `${topPct}%`;
+                    el.style.zIndex = 20 + idxInCell;
+
+                    const canMove = (
+                        game.phase === 'SELECT_TOKEN' &&
+                        game.turnIdx === item.player.id &&
+                        item.player.type === 'human' &&
+                        game.validTokens.includes(item.tIdx)
+                    );
+                    el.classList.toggle('movable', canMove);
+
+                    const isHop = hopping && hopping.playerId === item.player.id && hopping.tokenIdx === item.tIdx;
+                    el.classList.toggle('hopping', Boolean(isHop));
+                });
+            });
+
+            Array.from(layer.children).forEach(child => {
+                if (!activeDomIds.has(child.id)) child.remove();
+            });
+        }
+
+        /* =========================================================================
+           11. TOOLBAR CONTROLS, MODALS & UTILITIES
+           ========================================================================= */
+        function toggleFastSpeed() {
+            game.fastSpeed = !game.fastSpeed;
+            const btn = document.getElementById('ffToggleBtn');
+            const badge = document.getElementById('speedBadge');
+            btn.classList.toggle('fast-active', game.fastSpeed);
+            badge.textContent = game.fastSpeed ? '2.5x' : '1x';
+            showToast(game.fastSpeed ? '⚡ Fast-Forward Speed (2.5x)' : 'Normal Speed (1x)');
+        }
+
+        function openModeModal() {
+            closeAllModals();
+            const m = document.getElementById('modeModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function openRestartConfirm() {
+            closeAllModals();
+            const m = document.getElementById('restartModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function confirmRestart() {
+            startMatchWithMode(game.mode);
+        }
+
+        function openProfileModal() {
+            closeAllModals();
+            document.getElementById('vaultCoins').textContent = game.coinsBank;
+            document.getElementById('vaultWins').textContent = game.winsCount;
+            const m = document.getElementById('profileModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function buyPowerSixWithCoins() {
+            if (game.coinsBank < 15) {
+                showToast('Need 15 Gold Coins! Collect coins on the track.');
+                return;
+            }
+            game.coinsBank -= 15;
+            game.powerSixCharges += 1;
+            updateYardLabelsAndPcts();
+            document.getElementById('vaultCoins').textContent = game.coinsBank;
+            SoundFX.coinCollect();
+            showToast('🎲 +1 Guaranteed Six Added!');
+        }
+
+        function setTokenSkin(skin) {
+            game.tokenSkin = skin;
+            document.getElementById('skinPinBtn').style.borderColor = skin === 'pin' ? '#f9cc15' : 'rgba(192,132,252,0.3)';
+            document.getElementById('skinCylinderBtn').style.borderColor = skin === 'cylinder' ? '#f9cc15' : 'rgba(192,132,252,0.3)';
+            renderTokens();
+            showToast(`Switched to ${skin === 'pin' ? 'Map-Pin' : '3D Cylinder'} pawns!`);
+        }
+
+        function openSettingsModal() {
+            closeAllModals();
+            const m = document.getElementById('settingsModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function toggleSound() {
+            SoundFX.enabled = !SoundFX.enabled;
+            const btn = document.getElementById('toggleSoundBtn');
+            btn.textContent = SoundFX.enabled ? 'ON' : 'OFF';
+            btn.className = SoundFX.enabled
+                ? 'px-3 py-1 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs'
+                : 'px-3 py-1 rounded-xl bg-rose-500 text-white font-bold text-xs';
+        }
+
+        function toggleAutoMoveSetting() {
+            game.autoMove = !game.autoMove;
+            const btn = document.getElementById('toggleAutoBtn');
+            btn.textContent = game.autoMove ? 'ON' : 'OFF';
+            btn.className = game.autoMove
+                ? 'px-3 py-1 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs'
+                : 'px-3 py-1 rounded-xl bg-rose-500 text-white font-bold text-xs';
+        }
+
+        function closeAllModals() {
+            ['modeModal', 'restartModal', 'profileModal', 'settingsModal', 'victoryModal'].forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            });
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toastBanner');
+            el.textContent = msg;
+            el.classList.add('show');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+        }
+
+        function launchConfetti() {
+            const palette = ['#11b642', '#ea2b2b', '#f9cc15', '#158cf9', '#ffffff'];
+            for (let i = 0; i < 60; i++) {
+                const c = document.createElement('div');
+                c.className = 'confetti rounded-sm';
+                c.style.left = `${Math.random() * 100}vw`;
+                c.style.backgroundColor = palette[i % palette.length];
+                c.style.animationDuration = `${1.8 + Math.random() * 2}s`;
+                document.body.appendChild(c);
+                setTimeout(() => c.remove(), 4000);
+            }
+        }
+
+        function sleep(ms) {
+            return new Promise(r => setTimeout(r, ms));
+        }
+
+        // Boot straight into the classic Yellow (Player) vs Red (Computer2) match
+        window.onload = () => {
+            startMatchWithMode('1v1_bot');
+        };
+    </script>
+</body>
+</html>
